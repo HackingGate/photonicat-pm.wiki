@@ -55,13 +55,20 @@ sudo pcat-pmu-updater --force /tmp/pcat2-mcu-previous-ota.bin
 
 Use the installed updater path on the target system. Vendor OpenWrt images may use `/usr/bin/pcat-pmu-updater`; local source builds are often installed as `/usr/local/sbin/pcat-pmu-updater`.
 
-On driver builds that handle `PMU_FW_VERSION_GET_ACK` internally and do not forward that ACK to `/dev/pcat-pm-ctl`, the upstream updater's `--pmu-fw-version-get` command can hang. In that case, verify the current firmware through:
+If the upstream updater's `--pmu-fw-version-get` command hangs, do not bypass
+the check by modifying or wrapping `pcat-pmu-updater`. The updater owns the MCU
+update sequence and must be able to receive PMU replies through
+`/dev/pcat-pm-ctl` before flashing. Use sysfs only to record the current driver
+view while diagnosing the raw control path:
 
 ```sh
 cat /sys/kernel/photonicat-pm/pmu_fw_version
 ```
 
-Do not continue to flashing unless the raw control path has been tested with an updater/driver combination that receives PMU replies.
+Do not continue to flashing until the installed driver/updater combination can
+run `pcat-pmu-updater --pmu-fw-version-get` successfully. For this driver
+repository, a hang here should be treated as a driver raw-control forwarding
+issue, not as a reason to patch the updater.
 
 After a successful flash, the updater prints success and powers off the system. Wait for shutdown to complete, then restore power and boot again.
 
@@ -99,3 +106,6 @@ bytes 25..29:  ASCII "00000"
 - `Invalid version`: the version string does not start with `RA2E1`.
 - `checksum error`: the file is corrupt or not a valid package.
 - Failure opening `/dev/pcat-pm-ctl`: the loaded driver does not expose the raw PMU control device.
+- `pcat-pmu-updater --pmu-fw-version-get` hangs: the updater opened
+  `/dev/pcat-pm-ctl`, but the driver/updater pair did not deliver a PMU reply
+  back to userspace. Do not flash until the raw control path is fixed.

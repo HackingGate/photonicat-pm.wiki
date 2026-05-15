@@ -17,7 +17,11 @@ With `pcat-pmu-updater` installed and `/dev/pcat-pm-ctl` available:
 sudo pcat-pmu-updater --pmu-fw-version-get
 ```
 
-If the installed driver handles PMU version acknowledgements internally and does not forward them to `/dev/pcat-pm-ctl`, this updater command can hang. In that case, use the sysfs `pmu_fw_version` value for the version check and update the driver/updater pair before flashing.
+If this updater command hangs, use the sysfs `pmu_fw_version` value only to
+record the driver's current view while diagnosing the raw control path. Do not
+patch or wrap `pcat-pmu-updater` to bypass the query. The updater owns the MCU
+update sequence, and flashing is blocked until `/dev/pcat-pm-ctl` can deliver PMU
+replies back to the unmodified updater.
 
 A version string reported by the device identifies the running PMU firmware. It does not prove that a matching downloadable firmware package is installed locally or publicly listed.
 
