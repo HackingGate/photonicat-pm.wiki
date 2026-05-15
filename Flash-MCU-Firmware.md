@@ -8,7 +8,7 @@ This page documents the MCU firmware flash procedure. Do not start here until `p
 - The firmware package validates as `ARBDPHC2` and `RA2E1`.
 - The target version is intentional.
 - `/dev/pcat-pm-ctl` exists.
-- `pcat-pmu-updater --pmu-fw-version-get` queries the current firmware successfully.
+- `pcat-pmu-updater --pmu-fw-version-get` queries the current firmware successfully with the installed driver/updater pair.
 - No one will unplug power or reboot during the update.
 
 ## Query Current Version
@@ -89,6 +89,11 @@ RA2E1250918000
 
 ```sh
 cat /sys/kernel/photonicat-pm/pmu_fw_version
+```
+
+When the installed driver forwards PMU version acknowledgements to `/dev/pcat-pm-ctl`, also verify through the updater:
+
+```sh
 sudo pcat-pmu-updater --pmu-fw-version-get
 ```
 

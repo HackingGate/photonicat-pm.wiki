@@ -41,7 +41,7 @@ The full OpenWrt image's `pcat-manager-web` bytecode uses the manifest's `url` f
 https://dl.photonicat.com/firmware/pcat2_mcu/
 ```
 
-Use the manifest endpoint rather than relying on a directory listing.
+Use the manifest endpoint rather than relying on a directory listing. The fixed previous-image URL below is a known public artifact; validate it before flashing.
 
 ## Previous Public MCU Image
 
