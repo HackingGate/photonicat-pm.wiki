@@ -41,29 +41,18 @@ The full OpenWrt image's `pcat-manager-web` bytecode uses the manifest's `url` f
 https://dl.photonicat.com/firmware/pcat2_mcu/
 ```
 
-Use the manifest endpoint rather than relying on a directory listing. The fixed previous-image URL below is a known public artifact; validate it before flashing.
+For normal updates, use the manifest endpoint rather than relying on a directory listing. The fixed `ota.bin` URL below is a known rollback artifact, not the production manifest target.
 
-## Previous Public MCU Image
+## Known Rollback MCU Image
 
-The previous public MCU image is available at:
+The known rollback MCU image is available at:
 
 ```sh
 curl -fL -o /tmp/pcat2-mcu-previous-ota.bin \
   https://dl.photonicat.com/firmware/pcat2_mcu/ota.bin
 ```
 
-Validated on 2026-05-15:
-
-| Field | Value |
-| --- | --- |
-| URL | `https://dl.photonicat.com/firmware/pcat2_mcu/ota.bin` |
-| Version | `RA2E1250918000` |
-| File size | `74012` bytes |
-| Raw firmware size | `73500` bytes |
-| Wrapped firmware CRC32 | `d4fd76d9` |
-| SHA256 | `0a823cab6dedc6b983fae75080d93dc0d009b6fba762ed9689cd8f900a6cb0c9` |
-
-This image is older than `RA2E1260306000`. Flashing it over that version is a downgrade and requires the updater's force option.
+Validate the downloaded file with the same wrapper checks below and confirm the version is the intended rollback target before flashing. If the rollback image is older than the running MCU version, flashing it is a downgrade and requires the updater's force option.
 
 ## Download The Referenced MCU Firmware
 
