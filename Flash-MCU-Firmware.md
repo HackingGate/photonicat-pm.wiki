@@ -38,7 +38,52 @@ The updater refuses older or same-version firmware by default. Use `--force` onl
 sudo pcat-pmu-updater --force /tmp/pcat2-firmware.bin
 ```
 
+## Flash Previous Public MCU
+
+The previous public image from [Check and Download MCU Firmware](Check-and-Download-MCU-Firmware) is `RA2E1250918000`:
+
+```sh
+curl -fL -o /tmp/pcat2-mcu-previous-ota.bin \
+  https://dl.photonicat.com/firmware/pcat2_mcu/ota.bin
+```
+
+When the running MCU is `RA2E1260306000`, flashing this image is a downgrade:
+
+```sh
+sudo pcat-pmu-updater --force /tmp/pcat2-mcu-previous-ota.bin
+```
+
+Use the installed updater path on the target system. Vendor OpenWrt images may use `/usr/bin/pcat-pmu-updater`; local source builds are often installed as `/usr/local/sbin/pcat-pmu-updater`.
+
+On driver builds that handle `PMU_FW_VERSION_GET_ACK` internally and do not forward that ACK to `/dev/pcat-pm-ctl`, the upstream updater's `--pmu-fw-version-get` command can hang. In that case, verify the current firmware through:
+
+```sh
+cat /sys/kernel/photonicat-pm/pmu_fw_version
+```
+
+Do not continue to flashing unless the raw control path has been tested with an updater/driver combination that receives PMU replies.
+
 After a successful flash, the updater prints success and powers off the system. Wait for shutdown to complete, then restore power and boot again.
+
+## Verified Downgrade Result
+
+On 2026-05-15, `/tmp/pcat2-mcu-previous-ota.bin` was flashed with:
+
+```sh
+sudo /tmp/pcat-pmu-updater -F /tmp/pcat2-mcu-previous-ota.bin
+```
+
+The updater loaded `RA2E1250918000`, confirmed the running PMU version was `RA2E1260306000`, sent the firmware, and powered off the system to apply it. After boot, the running MCU version was verified with:
+
+```sh
+cat /sys/kernel/photonicat-pm/pmu_fw_version
+```
+
+Expected verified output:
+
+```text
+RA2E1250918000
+```
 
 ## Verify After Boot
 
