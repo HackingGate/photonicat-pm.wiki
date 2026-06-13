@@ -2,6 +2,8 @@
 
 This page documents how to inspect a full Photonicat 2 OpenWrt image without booting it or changing device state.
 
+The web application source is now open at **[github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web)**. For code-level details about MCU endpoints, socket protocol, or update flow, read the source directly rather than extracting bytecode from the image.
+
 ## Download And Verify The Image
 
 Use the official image directory to discover the current image filename and checksum:
@@ -60,17 +62,13 @@ The inspected full image shipped these relevant components:
 - `pcat-manager 2.0.0-45`
 - `/usr/bin/pcat-pmu-updater`
 
-The public package manifest inspected on the IPK workflow page listed `pcat-manager-web_2.0.1-27_aarch64_generic.ipk`; this page uses the full image because it shipped `pcat-manager-web 2.2.1-116`.
+The public package manifest listed `pcat-manager-web_2.0.1-27_aarch64_generic.ipk`; this page uses the full image because it shipped `pcat-manager-web 2.2.1-116` with the MCU update path.
 
-## Inspect Web And PMU Paths
+## Inspect PMU Binary Paths
 
-Search the shipped web app and binaries for PMU/MCU paths:
+Search the shipped binaries for PMU/MCU command strings:
 
 ```sh
-rg -a -n --no-messages \
-  'mcu|MCU|stm32|firmware|pmu-fw-version-get|pcat-pmu-updater|latest_img|pcat2_mcu' \
-  /tmp/photonicat-openwrt-root/usr/share/pcat-manager-web
-
 strings /tmp/photonicat-openwrt-root/usr/bin/pcat-manager |
   rg -i 'pmu|fw-version|socket|pcat-pm-ctl'
 
@@ -80,58 +78,61 @@ strings /tmp/photonicat-openwrt-root/usr/bin/pcat-pmu-updater |
 
 The shipped `pcat-pmu-updater` strings confirm the same wrapper and runtime requirements as the upstream source: `ARBDPHC2`, `RA2E1`, `/dev/pcat-pm-ctl`, `pmu-fw-version-get`, and `force`.
 
-## Reverse-Engineer The MCU Web Flow
+## MCU Web Flow (from source)
 
-The full image ships Python bytecode and HTML templates. Start with strings and template searches:
+The web app's MCU update endpoints and backend logic are visible in the public source at [github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web). Key source files:
 
-```sh
-WEB_ROOT=/tmp/photonicat-openwrt-root/usr/share/pcat-manager-web
+| Source file | MCU-related content |
+|---|---|
+| `app/pcat_manager_web.py` | `mcu_prod_check`, `mcu_update_start`, `mcu_dev_check` — MCU version/manifest endpoints and update orchestration |
+| `app/pc_socket_client.py` | `pmu-fw-version-get`, `query_stm32_version` — socket commands for PMU/MCU queries |
+| `app/pcat_config.py` | MCU manifest URL (`latest_img.json`) and base URL configuration |
 
-strings "$WEB_ROOT/pcat_manager_web.pyc" |
-  rg -n 'latest_img|pcat2_mcu|mcu_prod_check|mcu_update|pcat-pmu-updater|firmware_url|sha256|192\.168\.8\.28|localhost|127\.0\.0\.1'
+The browser-facing endpoints:
 
-strings "$WEB_ROOT/pc_socket_client.pyc" |
-  rg -n 'stm32_firmware_version|query_stm32_version|pmu-fw-version-get|pcat-manager.sock'
-
-sed -n '760,1040p' "$WEB_ROOT/templates/ed1042cf-3b0b-4a51-a222-08af0e0cee67.html" |
-  rg -n 'mcu_dev_check|mcu_prod_check|mcu_update|mcu_update_status|firmware_url|sha256'
+```text
+/api/v1/mcu_dev_check.json
+/api/v1/mcu_prod_check.json
+/api/v1/mcu_update.json
+/api/v1/mcu_update_status.json
 ```
 
-The inspected image shows:
+For an MCU update, the frontend posts `firmware_url` and `sha256` to `/api/v1/mcu_update.json`.
 
-- The browser calls `/api/v1/mcu_dev_check.json`, `/api/v1/mcu_prod_check.json`, `/api/v1/mcu_update.json`, and `/api/v1/mcu_update_status.json`.
-- `pcat_manager_web.pyc` fetches `https://dl.photonicat.com/firmware/pcat2_mcu/latest_img.json` for the production MCU check.
-- Relative manifest `url` values are prefixed with `https://dl.photonicat.com/firmware/pcat2_mcu/`.
-- The update backend downloads the selected firmware URL, optionally verifies a posted SHA256 value, and runs `/usr/bin/pcat-pmu-updater <firmware-path>`.
-- `-F` is appended only for development URLs containing `192.168.8.28`, `localhost`, or `127.0.0.1`.
+### Production Check
 
-If your local Python uses the same `.pyc` magic as the image, this short script prints the backend constants without a third-party decompiler:
+The production check function reads:
 
-```sh
-python3 - <<'PY'
-import marshal
-import types
-from pathlib import Path
-
-path = Path("/tmp/photonicat-openwrt-root/usr/share/pcat-manager-web/pcat_manager_web.pyc")
-code = marshal.loads(path.read_bytes()[16:])
-
-def walk(co):
-    if co.co_name in {"mcu_prod_check", "mcu_update_start"}:
-        print(f"## {co.co_name}")
-        print("names:", ", ".join(co.co_names))
-        for const in co.co_consts:
-            if isinstance(const, str) and any(
-                key in const
-                for key in ("latest_img", "pcat2_mcu", "firmware_url", "sha256", "pcat-pmu-updater")
-            ):
-                print(const)
-    for const in co.co_consts:
-        if isinstance(const, types.CodeType):
-            walk(const)
-
-walk(code)
-PY
+```text
+https://dl.photonicat.com/firmware/pcat2_mcu/latest_img.json
 ```
+
+It parses these JSON keys:
+
+```text
+version
+url
+sha256
+build_date
+```
+
+If the manifest `url` is relative, the backend prefixes it with:
+
+```text
+https://dl.photonicat.com/firmware/pcat2_mcu/
+```
+
+### Backend Update Path
+
+The `mcu_update_start` function performs this sequence:
+
+1. Read `firmware_url` and optional `sha256` from the request.
+2. Download the firmware to a temporary `mcu_firmware.bin`.
+3. Verify SHA256 only when a `sha256` value is provided.
+4. Run `/usr/bin/pcat-pmu-updater <firmware-path>`.
+5. Append `-F` only when the firmware URL contains `192.168.8.28`, `localhost`, or `127.0.0.1`.
+6. Query the local MCU version again through `query_stm32_version`.
+
+For manual work, prefer the verified workflow: read the manifest, download the referenced file, verify the manifest checksum, validate the `ARBDPHC2` wrapper, then flash with `pcat-pmu-updater`.
 
 Use [`pcat-manager-web` IPK Inspection](pcat-manager-web-ipk) for package-level unpacking, and [MCU Version Check](MCU-Version-Check) for the vendor web version and remote manifest flow.

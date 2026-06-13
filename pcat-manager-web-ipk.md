@@ -1,6 +1,23 @@
 # `pcat-manager-web` IPK Inspection
 
-This page documents how to unpack and inspect the Photonicat `pcat-manager-web` OpenWrt IPK. It also shows the specific `pcat-manager` checks used to verify `/tmp/pcat-manager.sock` and `pmu-fw-version-get`.
+`pcat-manager-web` is now open source at **[github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web)**. Prefer reading the source directly for code-level questions.
+
+This page covers downloading the shipped IPK to understand its install layout and its socket protocol with `pcat-manager`.
+
+## Source Code
+
+The web management interface source (Python Flask backend, Tailwind CSS + Alpine.js frontend) is at:
+
+> **https://github.com/photonicat/pcat-manager-web**
+
+Key paths in the source tree for PMU/MCU-related logic:
+
+| Source file | What it covers |
+|---|---|
+| `app/pcat_manager_web.py` | Flask routes: MCU version checks, MCU update, package management |
+| `app/pc_socket_client.py` | Unix socket client: `pmu-fw-version-get`, `query_stm32_version` |
+| `app/app.py` | Core application logic, system monitoring |
+| `app/pcat_config.py` | URL configuration (MCU manifest, package version endpoints) |
 
 ## Discover Package Filenames
 
@@ -67,52 +84,11 @@ It launches:
 python3 /usr/share/pcat-manager-web/pcat-manager-web-main.pyc
 ```
 
-## Decompile The Python Bytecode
-
-The inspected package uses Python bytecode. Use `pycdc` to decompile the `.pyc` files:
-
-```sh
-git clone --depth=1 https://github.com/zrax/pycdc.git /tmp/pycdc
-g++ -std=c++11 -O2 -I/tmp/pycdc -o /tmp/pycdc/pycdc \
-  /tmp/pycdc/ASTNode.cpp \
-  /tmp/pycdc/ASTree.cpp \
-  /tmp/pycdc/bytecode.cpp \
-  /tmp/pycdc/data.cpp \
-  /tmp/pycdc/pyc_code.cpp \
-  /tmp/pycdc/pyc_module.cpp \
-  /tmp/pycdc/pyc_numeric.cpp \
-  /tmp/pycdc/pyc_object.cpp \
-  /tmp/pycdc/pyc_sequence.cpp \
-  /tmp/pycdc/pyc_string.cpp \
-  /tmp/pycdc/pycdc.cpp \
-  /tmp/pycdc/bytes/*.cpp
-```
-
-Decompile the main web app and socket client:
-
-```sh
-/tmp/pycdc/pycdc \
-  /tmp/pcat-manager-web-root/usr/share/pcat-manager-web/pcat_manager_web.pyc \
-  > /tmp/pcat_manager_web.py
-
-/tmp/pycdc/pycdc \
-  /tmp/pcat-manager-web-root/usr/share/pcat-manager-web/pc_socket_client.pyc \
-  > /tmp/pc_socket_client.py
-```
-
-`strings` is useful for quick triage even when decompilation is incomplete:
-
-```sh
-strings /tmp/pcat-manager-web-root/usr/share/pcat-manager-web/*.pyc \
-  /tmp/pcat-manager-web-root/usr/share/pcat-manager-web/pcat_util/*.pyc |
-  rg -i 'firmware|fw|mcu|pmu|update|upload|flash|pcat-pmu-updater|ARBDPHC2|RA2E1'
-```
-
-The strings/decompile search is evidence for the inspected package, not a general firmware flashing procedure.
+The shipped IPK contains compiled `.pyc` bytecode. The corresponding `.py` source is at [github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web).
 
 ## Inspect `pcat-manager` Socket Commands
 
-The web app talks to the local `pcat-manager` daemon over `/tmp/pcat-manager.sock`. Inspect the `pcat-manager` package from the same manifest to verify the socket and command strings:
+The web app talks to the local `pcat-manager` daemon over `/tmp/pcat-manager.sock`. See `app/pc_socket_client.py` in the source for the Python side of this protocol. Inspect the `pcat-manager` package to verify the daemon-side socket and command strings:
 
 ```sh
 mkdir -p /tmp/pcat-manager-ipk /tmp/pcat-manager-root
@@ -136,20 +112,16 @@ strings /tmp/pcat-manager-root/usr/bin/pcat-manager |
   rg -i 'pmu|firmware|fw-version|status|socket|update'
 ```
 
-Strings found in the inspected packages include `/tmp/pcat-manager.sock`, `pmu-status`, and `pmu-fw-version-get`. The web package's `/update`, `/pkg_upload`, and `/pkg_update` strings are for package upload/install paths. The inspected public IPK did not contain a direct MCU firmware flash path.
+The socket commands used for MCU interaction include `pmu-status` and `pmu-fw-version-get`. The web package's `/update`, `/pkg_upload`, and `/pkg_update` routes are for package upload/install, not MCU firmware flashing.
 
-## Remote Package Version Check In This IPK
+## Remote Package Version Check
 
-The inspected public manifest listed `pcat-manager-web_2.0.1-27_aarch64_generic.ipk`, while the inspected full OpenWrt image shipped `pcat-manager-web 2.2.1-116`.
+The public manifest listed `pcat-manager-web_2.0.1-27_aarch64_generic.ipk`, while the full OpenWrt image shipped `pcat-manager-web 2.2.1-116`.
 
-In the inspected public IPK, the remote version-check code is for OpenWrt packages, not MCU firmware files.
+The version-check and update logic is in `app/pcat_manager_web.py` (see `pcat_package_version_info` and `remote_pcat_package_version_info` functions) and configured via `app/pcat_config.py`:
 
-Bytecode inspection shows:
+- `package_version_url` defaults to `https://dl.photonicat.com/repos/openwrt/r2304/packages-volatile.txt`
+- `volatile_packages_url` is the base URL for remote package installation
+- The update flow invokes `opkg-install.pyc` on the device
 
-- `/pkg_versions` calls `pcat_package_version_info()`, which runs `opkg list-installed | grep "pcat-\|quectel-cm"` and parses installed package versions.
-- `/pkg_update` calls `remote_pcat_package_version_info()`, which fetches `pcat_config.package_version_url`.
-- The inspected `pcat_config.pyc` default is `https://dl.photonicat.com/repos/openwrt/r2304/packages-volatile.txt`.
-- `remote_pcat_package_version_info()` parses package filenames split on `_` and keeps names starting with `pcat-` or `quectel-cm`.
-- Remote package installation uses `pcat_config.volatile_packages_url` as a base URL and calls `opkg-install.pyc`.
-
-This path discovers and installs IPK package updates. It is separate from the MCU production manifest and MCU update endpoint recovered from the full OpenWrt image. Use [OpenWrt Image Inspection](OpenWrt-Image-Inspection) and [MCU Version Check](MCU-Version-Check) for that path.
+This path discovers and installs IPK package updates. It is separate from the MCU production manifest and MCU update endpoint. Use [OpenWrt Image Inspection](OpenWrt-Image-Inspection) and [MCU Version Check](MCU-Version-Check) for the MCU firmware path.

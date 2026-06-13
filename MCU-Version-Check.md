@@ -2,6 +2,8 @@
 
 This page documents how to check the running MCU/PMU firmware version and how the vendor OpenWrt web app checks the remote MCU manifest. It does not flash firmware.
 
+The web application source is now open at **[github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web)**. The MCU endpoints, socket commands, and manifest logic described below are visible in the source.
+
 ## Direct Device Checks
 
 With the kernel driver loaded:
@@ -27,9 +29,7 @@ A version string reported by the device identifies the running PMU firmware. It 
 
 ## Full OpenWrt Image Evidence
 
-The MCU remote-check path was found by inspecting the full Photonicat 2 OpenWrt image.
-
-In the inspected image, package metadata showed:
+In the inspected full image, package metadata showed:
 
 ```text
 pcat-manager-web 2.2.1-116
@@ -37,43 +37,31 @@ pcat-manager 2.0.0-45
 /usr/bin/pcat-pmu-updater
 ```
 
-Use [OpenWrt Image Inspection](OpenWrt-Image-Inspection) to mount the image read-only, then inspect these paths:
-
-```text
-/usr/share/pcat-manager-web/pcat_manager_web.pyc
-/usr/share/pcat-manager-web/pc_socket_client.pyc
-/usr/share/pcat-manager-web/templates/ed1042cf-3b0b-4a51-a222-08af0e0cee67.html
-/usr/bin/pcat-manager
-/usr/bin/pcat-pmu-updater
-```
+Use [OpenWrt Image Inspection](OpenWrt-Image-Inspection) to mount the image read-only and inspect shipped binaries and package metadata.
 
 ## Local Version Path
 
-The vendor web app does not query the PMU directly. The inspected image shows this local path:
+The vendor web app does not query the PMU directly. The architecture is:
 
 ```text
 pcat-manager-web -> /tmp/pcat-manager.sock -> pcat-manager -> /dev/pcat-pm-ctl -> PMU
 ```
 
-Verify the web socket client strings:
+The web side of this chain is in `app/pc_socket_client.py` (source at [github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web)):
 
-```sh
-strings /tmp/photonicat-openwrt-root/usr/share/pcat-manager-web/pc_socket_client.pyc |
-  rg -i 'stm32_firmware_version|query_stm32_version|pmu-fw-version-get|pcat-manager.sock'
-```
+- `query_stm32_version` — requests the local MCU firmware version
+- `pmu-fw-version-get` — PMU firmware version query
 
-Verify the daemon strings:
+Verify the daemon's side:
 
 ```sh
 strings /tmp/photonicat-openwrt-root/usr/bin/pcat-manager |
   rg -i 'pcat-manager.sock|pmu-fw-version-get|PMU FW Version|pcat-pm-ctl'
 ```
 
-The relevant inspected strings were:
+The relevant daemon strings include:
 
 ```text
-stm32_firmware_version
-query_stm32_version
 /tmp/pcat-manager.sock
 pmu-fw-version-get
 PMU FW Version: %s
@@ -82,15 +70,7 @@ PMU FW Version: %s
 
 ## Web Frontend MCU Calls
 
-The update page template contains the browser-side MCU calls:
-
-```sh
-sed -n '760,1040p' \
-  /tmp/photonicat-openwrt-root/usr/share/pcat-manager-web/templates/ed1042cf-3b0b-4a51-a222-08af0e0cee67.html |
-  rg -n 'mcu_dev_check|mcu_prod_check|mcu_update|mcu_update_status|firmware_url|sha256'
-```
-
-The inspected template calls:
+The browser-side MCU API calls (from `app/pcat_manager_web.py` routes in the source):
 
 ```text
 /api/v1/mcu_dev_check.json
@@ -103,7 +83,7 @@ For an MCU update, the frontend posts `firmware_url` and `sha256` to `/api/v1/mc
 
 ## Backend Production Check
 
-Bytecode inspection of `pcat_manager_web.pyc` shows the production check function reads:
+The production check function in `app/pcat_manager_web.py` reads:
 
 ```text
 https://dl.photonicat.com/firmware/pcat2_mcu/latest_img.json
@@ -141,7 +121,7 @@ The public production manifest contains `sha256sum`; [Check and Download MCU Fir
 
 ## Backend Update Path
 
-Bytecode inspection of `mcu_update_start` shows this update sequence:
+The `mcu_update_start` function in the source shows this update sequence:
 
 1. Read `firmware_url` and optional `sha256` from the request.
 2. Download the firmware to a temporary `mcu_firmware.bin`.
