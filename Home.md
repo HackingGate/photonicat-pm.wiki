@@ -2,12 +2,7 @@
 
 Short workflow pages for inspecting Photonicat PMU/MCU tooling and flashing verified wrapped MCU firmware.
 
-## Repositories
-
-- **[photonicat-pm](https://github.com/HackingGate/photonicat-pm)** — Linux kernel driver for the Photonicat 2 power management unit (PMU)
-- **[pcat-manager-web](https://github.com/photonicat/pcat-manager-web)** — OpenWrt web management interface (Python Flask + Tailwind CSS + Alpine.js)
-
-## Workflows
+[`pcat-manager-web`](https://github.com/photonicat/pcat-manager-web) is now open source — prefer reading the source directly over bytecode inspection.
 
 1. [`pcat-manager-web` IPK Inspection](pcat-manager-web-ipk)
 2. [OpenWrt Image Inspection](OpenWrt-Image-Inspection)

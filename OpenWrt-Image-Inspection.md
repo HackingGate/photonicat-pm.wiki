@@ -2,7 +2,7 @@
 
 This page documents how to inspect a full Photonicat 2 OpenWrt image without booting it or changing device state.
 
-The web application source is now open at **[github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web)**. For code-level details about MCU endpoints, socket protocol, or update flow, read the source directly rather than extracting bytecode from the image.
+[`pcat-manager-web`](https://github.com/photonicat/pcat-manager-web) is now open source — the MCU endpoints, socket commands, and update flow previously extracted from bytecode are visible in the source tree.
 
 ## Download And Verify The Image
 
@@ -62,11 +62,13 @@ The inspected full image shipped these relevant components:
 - `pcat-manager 2.0.0-45`
 - `/usr/bin/pcat-pmu-updater`
 
-The public package manifest listed `pcat-manager-web_2.0.1-27_aarch64_generic.ipk`; this page uses the full image because it shipped `pcat-manager-web 2.2.1-116` with the MCU update path.
+The public package manifest inspected on the IPK workflow page listed `pcat-manager-web_2.0.1-27_aarch64_generic.ipk`; this page uses the full image because it shipped `pcat-manager-web 2.2.1-116`.
 
-## Inspect PMU Binary Paths
+## Inspect Web And PMU Paths
 
-Search the shipped binaries for PMU/MCU command strings:
+For the web app, prefer reading the source at [github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web) (`app/pcat_manager_web.py` for MCU endpoints, `app/pc_socket_client.py` for socket commands).
+
+Search the shipped binaries for PMU/MCU paths:
 
 ```sh
 strings /tmp/photonicat-openwrt-root/usr/bin/pcat-manager |
@@ -78,14 +80,14 @@ strings /tmp/photonicat-openwrt-root/usr/bin/pcat-pmu-updater |
 
 The shipped `pcat-pmu-updater` strings confirm the same wrapper and runtime requirements as the upstream source: `ARBDPHC2`, `RA2E1`, `/dev/pcat-pm-ctl`, `pmu-fw-version-get`, and `force`.
 
-## MCU Web Flow (from source)
+## Reverse-Engineer The MCU Web Flow
 
-The web app's MCU update endpoints and backend logic are visible in the public source at [github.com/photonicat/pcat-manager-web](https://github.com/photonicat/pcat-manager-web). Key source files:
+The web app's MCU update flow is visible in the source:
 
 | Source file | MCU-related content |
 |---|---|
-| `app/pcat_manager_web.py` | `mcu_prod_check`, `mcu_update_start`, `mcu_dev_check` — MCU version/manifest endpoints and update orchestration |
-| `app/pc_socket_client.py` | `pmu-fw-version-get`, `query_stm32_version` — socket commands for PMU/MCU queries |
+| `app/pcat_manager_web.py` | `mcu_prod_check`, `mcu_update_start`, `mcu_dev_check` — manifest fetch, firmware download, updater invocation |
+| `app/pc_socket_client.py` | `pmu-fw-version-get`, `query_stm32_version` — socket commands for PMU/MCU version queries |
 | `app/pcat_config.py` | MCU manifest URL (`latest_img.json`) and base URL configuration |
 
 The browser-facing endpoints:
@@ -99,40 +101,12 @@ The browser-facing endpoints:
 
 For an MCU update, the frontend posts `firmware_url` and `sha256` to `/api/v1/mcu_update.json`.
 
-### Production Check
+The inspected image shows:
 
-The production check function reads:
-
-```text
-https://dl.photonicat.com/firmware/pcat2_mcu/latest_img.json
-```
-
-It parses these JSON keys:
-
-```text
-version
-url
-sha256
-build_date
-```
-
-If the manifest `url` is relative, the backend prefixes it with:
-
-```text
-https://dl.photonicat.com/firmware/pcat2_mcu/
-```
-
-### Backend Update Path
-
-The `mcu_update_start` function performs this sequence:
-
-1. Read `firmware_url` and optional `sha256` from the request.
-2. Download the firmware to a temporary `mcu_firmware.bin`.
-3. Verify SHA256 only when a `sha256` value is provided.
-4. Run `/usr/bin/pcat-pmu-updater <firmware-path>`.
-5. Append `-F` only when the firmware URL contains `192.168.8.28`, `localhost`, or `127.0.0.1`.
-6. Query the local MCU version again through `query_stm32_version`.
-
-For manual work, prefer the verified workflow: read the manifest, download the referenced file, verify the manifest checksum, validate the `ARBDPHC2` wrapper, then flash with `pcat-pmu-updater`.
+- The browser calls `/api/v1/mcu_dev_check.json`, `/api/v1/mcu_prod_check.json`, `/api/v1/mcu_update.json`, and `/api/v1/mcu_update_status.json`.
+- `pcat_manager_web.py` fetches `https://dl.photonicat.com/firmware/pcat2_mcu/latest_img.json` for the production MCU check.
+- Relative manifest `url` values are prefixed with `https://dl.photonicat.com/firmware/pcat2_mcu/`.
+- The update backend downloads the selected firmware URL, optionally verifies a posted SHA256 value, and runs `/usr/bin/pcat-pmu-updater <firmware-path>`.
+- `-F` is appended only for development URLs containing `192.168.8.28`, `localhost`, or `127.0.0.1`.
 
 Use [`pcat-manager-web` IPK Inspection](pcat-manager-web-ipk) for package-level unpacking, and [MCU Version Check](MCU-Version-Check) for the vendor web version and remote manifest flow.
