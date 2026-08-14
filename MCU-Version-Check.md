@@ -140,6 +140,8 @@ same_version
 
 The public production manifest contains `sha256sum`; [Check and Download MCU Firmware](Check-and-Download-MCU-Firmware) checks `sha256sum` and `sha256`.
 
+The backend checks only `latest_img.json`. The server also publishes an older-version index at `https://dl.photonicat.com/firmware/pcat2_mcu/versions.json`, but no shipped web build reads it: the `pcat-manager-web_2.2.1-146` IPK bytecode references `latest_img.json` and the dev-server URL only. There is no vendor UI for picking an older MCU version, so use the index manually — see [Check and Download MCU Firmware](Check-and-Download-MCU-Firmware).
+
 ## Backend Update Path
 
 The `mcu_update_start` function in `app/pcat_manager_web.py` shows this update sequence:

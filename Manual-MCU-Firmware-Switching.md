@@ -16,7 +16,8 @@ Public sources used by this workflow:
 - Photonicat firmware root: `https://dl.photonicat.com/firmware/`
 - Photonicat MCU firmware directory: `https://dl.photonicat.com/firmware/pcat2_mcu/`
 - Photonicat MCU production manifest: `https://dl.photonicat.com/firmware/pcat2_mcu/latest_img.json`
-- Photonicat rollback MCU image: `https://dl.photonicat.com/firmware/pcat2_mcu/ota.bin`
+- Photonicat MCU older-version index: `https://dl.photonicat.com/firmware/pcat2_mcu/versions.json`
+- Photonicat fixed MCU image URL: `https://dl.photonicat.com/firmware/pcat2_mcu/ota.bin` (tracks the current manifest target; not a rollback image)
 - Photonicat 2 package manifest: `https://dl.photonicat.com/repos/photonicatwrt/photonicat2/packages-volatile.txt`
 - Photonicat 2 OpenWrt images: `https://dl.photonicat.com/images/photonicat2/openwrt/`
 - Upstream manager/updater source: `https://github.com/photonicat/rockchip_rk3568_pcat_manager`

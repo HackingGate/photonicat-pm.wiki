@@ -41,18 +41,69 @@ The full OpenWrt image's `pcat-manager-web` bytecode uses the manifest's `url` f
 https://dl.photonicat.com/firmware/pcat2_mcu/
 ```
 
-For normal updates, use the manifest endpoint rather than relying on a directory listing. The fixed `ota.bin` URL below is a known rollback artifact, not the production manifest target.
+For normal updates, use the manifest endpoint rather than relying on a directory listing. For older releases, use the multi-version index below.
 
-## Known Rollback MCU Image
+## List Older MCU Firmware Versions
 
-The known rollback MCU image is available at:
+The vendor serves a second index alongside `latest_img.json` that lists older wrapped packages:
 
 ```sh
-curl -fL -o /tmp/pcat2-mcu-previous-ota.bin \
-  https://dl.photonicat.com/firmware/pcat2_mcu/ota.bin
+curl -fL -o /tmp/pcat2-mcu-versions.json \
+  https://dl.photonicat.com/firmware/pcat2_mcu/versions.json
 ```
 
-Validate the downloaded file with the same wrapper checks below and confirm the version is the intended rollback target before flashing. If the rollback image is older than the running MCU version, flashing it is a downgrade and requires the updater's force option.
+It returns a `versions` array whose entries use the same fields as the production manifest:
+
+```json
+{
+  "versions": [
+    {
+      "version": "RA2E1260702000",
+      "url": "ota_RA2E120260702104522.bin",
+      "date": "260702",
+      "changelog-md": "",
+      "sha256sum": "ed10b1ae7015c1fe54184e03b9222824cf37525ae642b2dddaee197c168dffa0",
+      "message": "Fix broken RTC reading.",
+      "upload_timestamp": "2026-07-02 10:45:22"
+    }
+  ]
+}
+```
+
+List what it currently offers:
+
+```sh
+python3 - /tmp/pcat2-mcu-versions.json <<'PY'
+import json
+import pathlib
+import sys
+
+data = json.loads(pathlib.Path(sys.argv[1]).read_text())
+for entry in data.get("versions", []):
+    print(entry.get("version", ""), entry.get("url", ""), entry.get("sha256sum", ""))
+PY
+```
+
+This index is not complete. Observed on 2026-08-14 it listed `RA2E1260702000`, `RA2E1260515000`, and `RA2E1260306000`, and did not list the then-current manifest target `RA2E1260813002` or the earlier `RA2E1260730001`. Unlisted filenames still download from the same directory when the exact name is known, so treat the index as a convenience listing, not as the set of available files.
+
+No shipped `pcat-manager-web` build reads this endpoint. The `pcat-manager-web_2.2.1-146` IPK still references only `latest_img.json`, so the version list is server-side and has no vendor UI.
+
+Download an older package by name from the index:
+
+```sh
+curl -fL -o /tmp/pcat2-mcu-older.bin \
+  https://dl.photonicat.com/firmware/pcat2_mcu/ota_RA2E120260702104522.bin
+```
+
+Validate it with the wrapper checks below and confirm the version is the intended rollback target before flashing. Checked on 2026-08-14, `ota_RA2E120260702104522.bin` downloads with the listed SHA256 and passes the wrapper checks (`ARBDPHC2`, version `RA2E1260702000`, wrapped 74564 bytes, payload 74052 bytes, CRC32 valid). Flashing a version older than the running one is a downgrade and requires the updater's force option.
+
+## The Fixed `ota.bin` URL Is Not A Rollback Source
+
+```text
+https://dl.photonicat.com/firmware/pcat2_mcu/ota.bin
+```
+
+This URL tracks the current production manifest target. Checked on 2026-08-14 it was byte-identical to the `latest_img.json` package `RA2E1260813002` (SHA256 `46ba856cdbc493f01d560581ea5cb6a4499ecb153be10576f7de00f106136d98`), and on 2026-08-08 it served the then-current `RA2E1260730001`. Do not treat it as a previous-version image. Use `versions.json` for older releases.
 
 ## Download The Referenced MCU Firmware
 

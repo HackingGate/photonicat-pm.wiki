@@ -38,19 +38,19 @@ The updater refuses older or same-version firmware by default. Use `--force` onl
 sudo pcat-pmu-updater --force /tmp/pcat2-firmware.bin
 ```
 
-## Flash Known Rollback MCU
+## Flash An Older MCU Version
 
-Download the `ota.bin` rollback image from [Check and Download MCU Firmware](Check-and-Download-MCU-Firmware):
+Pick an older package from the `versions.json` index described in [Check and Download MCU Firmware](Check-and-Download-MCU-Firmware). Do not use `ota.bin` for this: it tracks the current production manifest target, not a previous version.
 
 ```sh
-curl -fL -o /tmp/pcat2-mcu-previous-ota.bin \
-  https://dl.photonicat.com/firmware/pcat2_mcu/ota.bin
+curl -fL -o /tmp/pcat2-mcu-older.bin \
+  https://dl.photonicat.com/firmware/pcat2_mcu/ota_RA2E120260702104522.bin
 ```
 
-Validate the downloaded file first. When the rollback image is older than the running MCU version, flashing it is a downgrade:
+Validate the downloaded file first. When the image is older than the running MCU version, flashing it is a downgrade:
 
 ```sh
-sudo pcat-pmu-updater --force /tmp/pcat2-mcu-previous-ota.bin
+sudo pcat-pmu-updater --force /tmp/pcat2-mcu-older.bin
 ```
 
 Use the installed updater path on the target system. Vendor OpenWrt images may use `/usr/bin/pcat-pmu-updater`; local source builds are often installed as `/usr/local/sbin/pcat-pmu-updater`.
@@ -73,6 +73,8 @@ issue, not as a reason to patch the updater.
 After a successful flash, the updater prints success and powers off the system. Wait for shutdown to complete, then restore power and boot again.
 
 ## Verify After Boot
+
+A successful updater run is not proof that the firmware was applied. Some vendor releases stream to 100%, print `PMU firmware updated successfully.`, and then roll back: the PMU comes up on a different, older version. Always re-read the version after the board boots.
 
 ```sh
 cat /sys/kernel/photonicat-pm/pmu_fw_version
@@ -109,3 +111,8 @@ bytes 25..29:  ASCII "00000"
 - `pcat-pmu-updater --pmu-fw-version-get` hangs: the updater opened
   `/dev/pcat-pm-ctl`, but the driver/updater pair did not deliver a PMU reply
   back to userspace. Do not flash until the raw control path is fixed.
+- The flash reports success but the version does not change: the MCU rolled the
+  update back. `RA2E1260730001` and `RA2E1260813002` both do this, and both land
+  on `RA2E1250815002` regardless of the version that was running before. This is
+  MCU-side behavior, not a control-path fault. See
+  [Recent MCU Firmware Does Not Persist](https://github.com/HackingGate/photonicat-pm#recent-mcu-firmware-does-not-persist).
