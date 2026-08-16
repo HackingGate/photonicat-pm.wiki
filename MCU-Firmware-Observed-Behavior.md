@@ -8,21 +8,35 @@ The driver documentation describes firmware that honors the gated features. If a
 cat /sys/kernel/photonicat-pm/pmu_fw_version
 ```
 
-Of the versions below, `RA2E1260702000` honors all four gated features. Flashing instructions are on [Home](Home).
+Of the versions below, `RA2E1260702000` honors both features in the matrix. Flashing instructions are on [Home](Home).
 
 ## Feature matrix
 
-*Promotes* means the capability reached `enabled-probe`; *—* means not evaluated.
+The matrix covers the two features that were exercised on more than one firmware. *Promotes* means the capability reached `enabled-probe`.
 
-| Firmware version | RTC and scheduled boot | Status LED and beeper control | Charge stop threshold | Power-on mode |
-|------------------|------------------------|-------------------------------|-----------------------|---------------|
-| `RA2E1250815002` | Promotes; scheduled boot works. | Ignored; the PMU acknowledges state `0x01` whatever is requested. | — | — |
-| `RA2E1250918000` | Promotes; scheduled boot works. | Honored. | — | — |
-| `RA2E1260306000` | Stays `pending-probe`; scheduled boot blocked. | Honored. | — | — |
-| `RA2E1260515000` | Stays `pending-probe`; scheduled boot blocked. | Honored. | — | — |
-| `RA2E1260702000` | Promotes; scheduled boot works. | Honored. | Promotes; honored. Values below 50 or above 100 are refused by the PMU, and charging stops once the threshold is reached. | Promotes; honored. Only `enabled` and `disabled` are accepted, and the initial `unconfigured` state cannot be restored. |
+| Firmware version | RTC and scheduled boot | Status LED and beeper control |
+|------------------|------------------------|-------------------------------|
+| `RA2E1250815002` | Promotes; scheduled boot works. | Ignored; the PMU acknowledges state `0x01` whatever is requested. |
+| `RA2E1250918000` | Promotes; scheduled boot works. | Honored. |
+| `RA2E1260306000` | Stays `pending-probe`; scheduled boot blocked. | Honored. |
+| `RA2E1260515000` | Stays `pending-probe`; scheduled boot blocked. | Honored. |
+| `RA2E1260702000` | Promotes; scheduled boot works. | Honored. |
 
 `RA2E1260730001` and `RA2E1260813002` are absent because the PMU does not stay on either firmware — see step 5 of [Home](Home) for the rollback behavior.
+
+## Tested on one firmware only
+
+Everything below was exercised on `RA2E1260702000` and on no other version. The reasons differ, so a blank elsewhere does not mean the same thing in each case.
+
+### Charge stop threshold
+
+A capability the vendor added in newer MCU firmware, so the older versions in the matrix were not candidates for it. On `RA2E1260702000` it promotes and is honored: values below 50 or above 100 are refused by the PMU, and charging stops once the threshold is reached.
+
+### Power-on mode
+
+Nothing suggests this varies by firmware version, and it may behave identically on every version in the matrix. It is untested on the others because re-flashing to check costs a firmware cycle per version, not because it is suspected to differ. On `RA2E1260702000` it promotes and is honored: only `enabled` and `disabled` are accepted, and the initial `unconfigured` state cannot be restored.
+
+The [Power button](#power-button) results below are also from `RA2E1260702000` alone, and for the same reason.
 
 ## Power button
 
