@@ -24,6 +24,51 @@ cat /sys/kernel/photonicat-pm/pmu_fw_version
 
 `RA2E1260730001` and `RA2E1260813002` are absent because the PMU does not stay on either firmware — see step 5 of [Home](Home) for the rollback behavior.
 
+## Power button
+
+Measured on `RA2E1260702000` (HW `NT2421A4`) with the driver in
+`pmu-button-mode = "input"`, so the host never powers off on its own, the
+protocol ACK for the request suppressed, and heartbeats flowing throughout.
+
+| Press | Firmware behavior |
+|-------|-------------------|
+| Quick tap | Nothing sent. |
+| Hold under about two seconds | Nothing sent. |
+| Hold of about three seconds | One `PMU_REQUEST_SHUTDOWN` (`0x0D`) frame. |
+| Hold of about ten seconds | One `PMU_REQUEST_SHUTDOWN` frame, sent about three seconds in, exactly as for a three second hold. No repeat frame, and no hardware cutoff for the rest of the hold or afterwards. |
+
+The firmware debounces the button itself, so a stray press in a bag never
+reaches the host.
+
+### The force power off timeout applies to the PMU's own request
+
+After sending `PMU_REQUEST_SHUTDOWN` the PMU stops sending status reports
+(`0x07`) and cuts power once the force power off timeout has elapsed,
+whatever the host does. That timeout is byte 1 of the host's own
+`WATCHDOG_TIMEOUT_SET` (`0x13`) — the `force-poweroff-timeout` device tree
+property — not a firmware constant:
+
+| Byte 0 (heartbeat watchdog) | Byte 1 (force power off) | Power cut after the press |
+|---|---|---|
+| 60 | 60 | 62 s |
+| 20 | 120 | 125 s |
+| 60 | 0 | never — survived 400 s, and status reports never stopped |
+
+Byte 0 does not bound byte 1: at 20 s it never fired, because heartbeats
+kept arriving. During the countdown the PMU still answers
+`WATCHDOG_TIMEOUT_SET` with `WATCHDOG_TIMEOUT_SET_ACK` status `0x00`, but
+re-sending the configuration does not restart or cancel the countdown —
+re-sends at 31 s and 61 s were acknowledged and the cut still landed on
+schedule. In the 60/60 run the PMU also dropped the 4G modem's USB rail
+41 s in, 21 s before the SoC lost power.
+
+So the host *can* decline a press; earlier reports that it could not were
+measuring the timeout the host itself had configured. Armbian's Photonicat 2
+device tree sets `force-poweroff-timeout = <60>`; the driver's default when
+the property is absent is 0. Driver releases after 1.0.5 send 0 for this
+timeout while the system is running outside `poweroff` mode and restore the
+configured value in the shutdown handler.
+
 ## RTC reports broken values
 
 On `RA2E1260306000` and `RA2E1260515000` the hardware RTC reports invalid values, so `pmu_rtc_capability` never leaves `pending-probe`. `/dev/rtc0` stays registered for ABI stability, but reads report invalid data and alarm programming fails. The driver promotes the capability only after three consecutive valid, advancing RTC samples, so no firmware version string enables RTC or scheduled boot by itself.
