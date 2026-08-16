@@ -35,7 +35,13 @@ protocol ACK for the request suppressed, and heartbeats flowing throughout.
 | Quick tap | Nothing sent. |
 | Hold under about two seconds | Nothing sent. |
 | Hold of about three seconds | One `PMU_REQUEST_SHUTDOWN` (`0x0D`) frame. |
-| Hold of about ten seconds | One `PMU_REQUEST_SHUTDOWN` frame, sent about three seconds in, exactly as for a three second hold. No repeat frame, and no hardware cutoff for the rest of the hold or afterwards. |
+| Hold of about ten seconds | One `PMU_REQUEST_SHUTDOWN` frame, then nothing for the remaining eight seconds of the hold or afterwards. No repeat frame and no hardware cutoff. |
+
+The frame arrives roughly two to three seconds into the hold. That is
+bracketed rather than measured directly: the announcement landed 1.2 s
+before the end of a hold timed at about three seconds and 9.0 s before the
+end of one timed at about ten, with the hold lengths themselves estimated by
+hand.
 
 The firmware debounces the button itself, so a stray press in a bag never
 reaches the host.
