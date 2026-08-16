@@ -2,13 +2,13 @@
 
 Per-firmware results from testing the `photonicat-pm` driver against real hardware. These are evidence for diagnosing an old firmware, not feature gates: the driver detects capabilities at runtime and never consults a version allowlist.
 
-The driver documentation describes the **current** firmware only. If a feature there does not work on your board, check the running version first:
+The driver documentation describes firmware that honors the gated features. If a feature there does not work on your board, check the running version first:
 
 ```sh
 cat /sys/kernel/photonicat-pm/pmu_fw_version
 ```
 
-`RA2E1260702000` is the newest version tested and honors all four gated features. Flashing instructions are on [Home](Home).
+Of the versions below, `RA2E1260702000` honors all four gated features. Flashing instructions are on [Home](Home).
 
 ## Feature matrix
 
@@ -71,9 +71,10 @@ schedule. In the 60/60 run the PMU also dropped the 4G modem's USB rail
 So the host *can* decline a press; earlier reports that it could not were
 measuring the timeout the host itself had configured. Armbian's Photonicat 2
 device tree sets `force-poweroff-timeout = <60>`; the driver's default when
-the property is absent is 0. Driver releases after 1.0.5 send 0 for this
-timeout while the system is running outside `poweroff` mode and restore the
-configured value in the shutdown handler.
+the property is absent is 0. Outside `pmu-button-mode = "poweroff"` the
+driver sends 0 for this timeout while the system is running and restores the
+configured value in the shutdown handler, so a declined press is not a power
+cut.
 
 ## RTC reports broken values
 
@@ -89,7 +90,7 @@ Because the acknowledged beeper bit is stuck at 0, `beeper` reads 0 while the bo
 
 ## Fan auto-speed reset is missing everywhere
 
-No tested firmware, `RA2E1260702000` included, exposes a trusted API to reset fan control back to PMU auto speed. This is the one limitation that is not version-specific, so the driver README documents it as current behavior along with the power-cycle workarounds.
+No tested firmware, `RA2E1260702000` included, exposes a trusted API to reset fan control back to PMU auto speed. This is the one limitation that is not version-specific, so the driver README documents it as driver behavior along with the power-cycle workarounds.
 
 ## Voltage thresholds are refused
 
