@@ -1,4 +1,4 @@
-# MCU Firmware Observed Behavior
+# PMU Firmware Observed Behavior
 
 Per-firmware results from testing the `photonicat-pm` driver against real hardware. These are evidence for diagnosing an old firmware, not feature gates: the driver detects capabilities at runtime and never consults a version allowlist.
 
@@ -30,7 +30,7 @@ Everything below was exercised on `RA2E1260702000` and on no other version. The 
 
 ### Charge stop threshold
 
-A capability the vendor added in newer MCU firmware, so the older versions in the matrix were not candidates for it. On `RA2E1260702000` it promotes and is honored: values below 50 or above 100 are refused by the PMU, and charging stops once the threshold is reached.
+A capability the vendor added in newer PMU firmware, so the older versions in the matrix were not candidates for it. On `RA2E1260702000` it promotes and is honored: values below 50 or above 100 are refused by the PMU, and charging stops once the threshold is reached.
 
 ### Power-on mode
 

@@ -105,7 +105,7 @@ Optional. Use these for the long form of any step above, or for inspecting vendo
 4. [Install `pcat-pmu-updater`](Install-pcat-pmu-updater)
 5. [Check and Download MCU Firmware](Check-and-Download-MCU-Firmware)
 6. [Flash MCU Firmware](Flash-MCU-Firmware)
-7. [MCU Firmware Observed Behavior](MCU-Firmware-Observed-Behavior) — per-firmware driver test results
+7. [PMU Firmware Observed Behavior](PMU-Firmware-Observed-Behavior) — per-firmware driver test results
 
 [`pcat-manager-web`](https://github.com/photonicat/pcat-manager-web) is now open source — prefer reading the source directly over bytecode inspection.
 
