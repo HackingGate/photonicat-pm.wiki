@@ -36,7 +36,7 @@ A capability the vendor added in newer PMU firmware, so the older versions in th
 
 Nothing suggests this varies by firmware version, and it may behave identically on every version in the matrix. It is untested on the others because re-flashing to check costs a firmware cycle per version, not because it is suspected to differ. On `RA2E1260702000` it promotes and is honored: only `enabled` and `disabled` are accepted, and the initial `unconfigured` state cannot be restored.
 
-The [Power button](#power-button) results below are also from `RA2E1260702000` alone, and for the same reason.
+The [Power button](#power-button) and [PMU movement report](#pmu-movement-report) results below are also from `RA2E1260702000` alone, and for the same reason.
 
 ## Power button
 
@@ -89,6 +89,42 @@ the property is absent is 0. Outside `pmu-button-mode = "poweroff"` the
 driver sends 0 for this timeout while the system is running and restores the
 configured value in the shutdown handler, so a declined press is not a power
 cut.
+
+## PMU movement report
+
+Measured on `RA2E1260702000` (HW `NT2421A4`). The PMU sends a movement
+report (`0x95`) for few of the movements its own accelerometer samples
+show, so `movement_trigger` stays 0 through most of them.
+
+Every status report (`0x07`), about one a second, carried an accelerometer
+sample marked valid, in a 53-byte payload. The movement report is a separate
+frame with a one-byte payload, `0xB1` each time it was seen.
+
+| Device | Largest change on one axis between consecutive samples | Movement reports |
+|--------|--------------------------------------------------------|------------------|
+| At rest for four minutes, on charger, fan stopped | 240 raw units | None. |
+| Shaken where it sits, several attempts | About 22000 raw units | None. |
+
+Over the same evening the PMU did send the report on three occasions, one of
+them as three frames within 1.6 s. What set those apart from the shakes it
+ignored was not established. At rest with the fan running, on battery, or on
+a surface that vibrates was not measured.
+
+The misses are the PMU not sending, not frames lost on the way:
+
+- The PMU numbers movement reports from the same frame counter as status
+  reports, and the counter had no gaps during the ignored shakes.
+- The driver logged no bad length, missing tail or checksum error, and the
+  UART counted no overrun.
+- The same happened before any driver change: on one evening one shake
+  raised `movement_trigger` and another did not.
+
+In a week of ordinary use a consumer watching `movement_trigger` logged 13
+movements.
+
+What the firmware requires before it reports is not documented and its
+source is not public, so the cause is open. The numbers above are the PMU's
+raw values; their unit is not established either.
 
 ## RTC reports broken values
 
